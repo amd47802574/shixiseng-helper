@@ -6,6 +6,7 @@ import {
   applySelected,
   eligibleJobs,
   refreshPage,
+  searchJobs,
   selectedCount,
   state,
   stopRun,
@@ -61,11 +62,14 @@ const progressPercent = computed(() => {
     <div class="sxs-search-row">
       <label class="sxs-search">
         <SvgIcon name="search" :size="15" />
-        <input v-model="state.keywordQuery" type="text" placeholder="搜索职位 / 公司 / 标签" />
+        <input v-model="state.keywordQuery" type="text" placeholder="筛选当前页 / 回车搜索全站" @keyup.enter="searchJobs" />
         <button v-if="state.keywordQuery" type="button" class="sxs-clear" @click="state.keywordQuery = ''">
           <SvgIcon name="x" :size="12" />
         </button>
       </label>
+      <button class="sxs-ghost-btn" type="button" title="按关键词搜索实习僧职位" @click="searchJobs">
+        <SvgIcon name="search" :size="14" />
+      </button>
       <button class="sxs-ghost-btn" type="button" title="重新扫描当前页" :disabled="state.scanning" @click="refreshPage">
         <SvgIcon name="refresh" :size="14" :class="{ 'sxs-spin': state.scanning }" />
       </button>
@@ -128,9 +132,12 @@ const progressPercent = computed(() => {
       <JobCard v-for="job in filteredJobs" :key="job.uuid" :job="job" />
       <div v-if="!filteredJobs.length" class="sxs-empty">
         <div class="sxs-empty-icon"><SvgIcon name="briefcase" :size="26" /></div>
-        <strong>{{ state.jobs.length ? '没有符合条件的职位' : '还没有扫描到职位' }}</strong>
-        <p>{{ state.jobs.length ? '试试切换筛选条件，或关闭部分筛选。' : '打开实习僧职位列表页，插件会自动识别当前页职位。' }}</p>
-        <button class="sxs-ghost-btn" type="button" @click="refreshPage">
+        <strong>{{ state.jobs.length ? '没有符合条件的职位' : state.pageKind === 'list' ? '还没有扫描到职位' : '当前页面不是职位列表' }}</strong>
+        <p>{{ state.jobs.length ? '试试切换筛选条件，或关闭部分筛选。' : state.pageKind === 'list' ? '职位列表可能尚未加载完成，点击重新扫描再试。' : '输入关键词后点击搜索，直接打开实习僧职位列表。' }}</p>
+        <button v-if="state.pageKind !== 'list'" class="sxs-ghost-btn" type="button" @click="searchJobs">
+          <SvgIcon name="search" :size="14" /> 搜索职位
+        </button>
+        <button v-else class="sxs-ghost-btn" type="button" @click="refreshPage">
           <SvgIcon name="refresh" :size="14" /> 重新扫描
         </button>
       </div>

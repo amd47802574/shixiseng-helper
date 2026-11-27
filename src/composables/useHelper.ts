@@ -416,6 +416,8 @@ export async function scanPage(force = false) {
     } else {
       state.jobs = []
     }
+    const urlKeyword = new URL(location.href).searchParams.get('keyword')
+    if (urlKeyword && !state.keywordQuery) state.keywordQuery = urlKeyword
     state.pageKey = key
     state.lastScanAt = Date.now()
     if (force || previousKey !== key) {
@@ -754,6 +756,16 @@ export async function refreshPage() {
   activeHydrators = 0
   await scanPage(true)
   showToast('success', '已刷新职位列表')
+}
+
+export function searchJobs() {
+  const keyword = state.keywordQuery.trim()
+  const url = new URL('https://www.shixiseng.com/interns')
+  if (keyword) url.searchParams.set('keyword', keyword)
+  const city = state.config.filters.cities.split(/[\s,，/]+/).filter(Boolean)[0]
+  if (city) url.searchParams.set('city', city)
+  else url.searchParams.set('city', '全国')
+  window.location.href = url.toString()
 }
 
 export function openDetail(job: JobItem) {
