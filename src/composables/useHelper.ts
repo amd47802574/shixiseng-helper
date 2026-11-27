@@ -35,6 +35,7 @@ interface CachedDetail {
 
 const CACHE_TTL = 6 * 60 * 60 * 1000
 const MAX_LOG = 300
+const UPDATE_MANIFEST = 'https://raw.githubusercontent.com/amd47802574/shixiseng-helper/main/package.json'
 const UPDATE_API = 'https://api.github.com/repos/amd47802574/shixiseng-helper/releases/latest'
 const UPDATE_TAGS_API = 'https://api.github.com/repos/amd47802574/shixiseng-helper/tags?per_page=1'
 const UPDATE_RELEASES_PAGE = 'https://github.com/amd47802574/shixiseng-helper/releases'
@@ -838,22 +839,44 @@ export async function checkUpdate(manual = false) {
   state.updateError = ''
   try {
     let data: any = null
-    const response = await fetch(UPDATE_API, {
-      cache: 'no-store',
-      headers: { Accept: 'application/vnd.github+json' },
-    })
-    if (response.ok) {
-      data = await response.json()
-    } else if (response.status === 404) {
-      const tagResponse = await fetch(UPDATE_TAGS_API, {
+    try {
+      const manifestResponse = await fetch(UPDATE_MANIFEST, { cache: 'no-store' })
+      if (manifestResponse.ok) {
+        const manifest = await manifestResponse.json()
+        const manifestVersion = normalizeVersion(manifest.version)
+        if (manifestVersion) {
+          const tag = 'v' + manifestVersion
+          const assetBase = 'https://github.com/amd47802574/shixiseng-helper/releases/download/' + tag
+          data = {
+            tag_name: tag,
+            html_url: 'https://github.com/amd47802574/shixiseng-helper/releases/tag/' + tag,
+            assets: [
+              { name: 'shixiseng-helper-chrome.zip', browser_download_url: assetBase + '/shixiseng-helper-chrome.zip' },
+              { name: 'shixiseng-helper-edge.zip', browser_download_url: assetBase + '/shixiseng-helper-edge.zip' },
+            ],
+            body: '',
+          }
+        }
+      }
+    } catch {}
+    if (!data) {
+      const response = await fetch(UPDATE_API, {
         cache: 'no-store',
         headers: { Accept: 'application/vnd.github+json' },
       })
-      if (!tagResponse.ok) throw new Error('GitHub 返回 ' + tagResponse.status)
-      const tags = await tagResponse.json()
-      if (Array.isArray(tags) && tags[0]) data = { tag_name: tags[0].name, html_url: UPDATE_RELEASES_PAGE }
-    } else {
-      throw new Error('GitHub 返回 ' + response.status)
+      if (response.ok) {
+        data = await response.json()
+      } else if (response.status === 404) {
+        const tagResponse = await fetch(UPDATE_TAGS_API, {
+          cache: 'no-store',
+          headers: { Accept: 'application/vnd.github+json' },
+        })
+        if (!tagResponse.ok) throw new Error('GitHub 返回 ' + tagResponse.status)
+        const tags = await tagResponse.json()
+        if (Array.isArray(tags) && tags[0]) data = { tag_name: tags[0].name, html_url: UPDATE_RELEASES_PAGE }
+      } else {
+        throw new Error('GitHub 返回 ' + response.status)
+      }
     }
     if (!data) throw new Error('未找到可用版本')
     const latest = normalizeVersion(data.tag_name || data.name)
