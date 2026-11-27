@@ -83,6 +83,8 @@ let detailCache: Record<string, CachedDetail> = {}
 let toastId = 1
 let logId = 1
 let stopRequested = false
+let autoRunActive = false
+let autoPageTimer: number | null = null
 const autoRunKeys = new Set<string>()
 
 const DEFAULT_REPORT_TIMES = ['一周内', '1周内', '一个月内', '随时到岗']
@@ -106,6 +108,13 @@ export const successCount = computed(
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function waitInterval(ms: number) {
+  const end = Date.now() + ms
+  while (Date.now() < end && !stopRequested) {
+    await sleep(Math.min(200, Math.max(0, end - Date.now())))
+  }
 }
 
 function detectPageKind(): PageKind {
@@ -665,7 +674,7 @@ export async function deliverJob(job: JobItem): Promise<'success' | 'skipped' | 
   }
 }
 
-export async function runBatch(jobs: JobItem[]) {
+export async function runBatch(jobs: JobItem[], fromAuto = false) {
   if (state.running) {
     showToast('info', '已有投递任务正在进行')
     return
@@ -676,6 +685,7 @@ export async function runBatch(jobs: JobItem[]) {
     return
   }
   state.running = true
+  autoRunActive = fromAuto
   state.runTotal = queue.length
   state.runDone = 0
   stopRequested = false
@@ -683,6 +693,10 @@ export async function runBatch(jobs: JobItem[]) {
   try {
     for (const job of queue) {
       if (stopRequested) break
+      if (fromAuto && !state.config.autoApply) {
+        stopRequested = true
+        break
+      }
       if (job.status !== 'ready') {
         state.runDone++
         continue
@@ -690,10 +704,11 @@ export async function runBatch(jobs: JobItem[]) {
       await deliverJob(job)
       state.runDone++
       if (state.loginRequired) break
-      if (state.runDone < queue.length && !stopRequested) await sleep(Math.max(500, state.config.interval))
+      if (state.runDone < queue.length && !stopRequested) await waitInterval(Math.max(500, state.config.interval))
     }
   } finally {
     state.running = false
+    autoRunActive = false
     if (stopRequested && !state.loginRequired) log('warn', '投递任务已停止')
     if (!state.loginRequired) log('info', '本轮投递结束：成功 ' + state.stats.delivered + '，失败 ' + state.stats.failed)
   }
@@ -718,7 +733,21 @@ export async function applyOne(job: JobItem) {
 }
 
 export function scheduleAutoRun() {
-  if (autoTimer !== null) window.clearTimeout(autoTimer)
+  if (autoTimer !== null) {
+    window.clearTimeout(autoTimer)
+    autoTimer = null
+  }
+  if (!state.config.autoApply) {
+    if (autoPageTimer !== null) {
+      window.clearTimeout(autoPageTimer)
+      autoPageTimer = null
+    }
+    if (autoRunActive && state.running && !stopRequested) {
+      log('info', '自动投递已关闭，正在停止当前任务')
+      stopRun()
+    }
+    return
+  }
   autoTimer = window.setTimeout(async () => {
     autoTimer = null
     if (!state.config.autoApply || state.running || state.scanning) return
@@ -733,9 +762,12 @@ export function scheduleAutoRun() {
     }
     autoRunKeys.add(key)
     log('info', '自动投递：本页命中 ' + candidates.length + ' 个职位')
-    await runBatch(candidates)
-    if (state.config.autoNextPage && !state.loginRequired) {
-      window.setTimeout(() => goNextPage(), 1600)
+    await runBatch(candidates, true)
+    if (state.config.autoApply && state.config.autoNextPage && !state.loginRequired && !stopRequested) {
+      autoPageTimer = window.setTimeout(() => {
+        autoPageTimer = null
+        if (state.config.autoApply) goNextPage()
+      }, 1600)
     }
   }, 900)
 }
