@@ -25,6 +25,7 @@
 - 独立 UI：使用 Shadow DOM 隔离样式，不污染实习僧页面；右下角悬浮按钮打开面板。
 - 本地配置：所有设置与详情缓存保存在浏览器 localStorage，不上传服务器。
 - 在线更新：面板顶部下载按钮检查 GitHub Release，有新版本时显示更新说明并直接下载对应 Chrome/Edge 安装包。
+- 商店多语言：内置 `_locales/zh_CN` 与 `_locales/en` 语言文件，Edge 商店清单可添加中文(简体)与英语(美国)两种语言。
 
 ## 与 boss-helper 的差异
 
@@ -150,6 +151,7 @@ npm run zip          # 打包 zip
 
 ## 更新记录
 
+- 0.2.2：manifest 增加 `_locales/zh_CN`、`_locales/en` 与 `default_locale: zh_CN`，Edge 商店可识别并添加中文(简体)清单。
 - 0.2.1：在线更新检查改用 GitHub raw 版本清单，避免 GitHub API 限流导致检查失败。
 - 0.2.0：新增在线更新检查与更新弹窗，支持从 GitHub Release 下载 Chrome/Edge 安装包。
 - 0.1.3：新增插件内全站职位搜索，首页输入关键词即可打开职位列表并自动扫描；优化非职位列表页的空状态提示。
