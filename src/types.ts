@@ -136,3 +136,13 @@ export interface ToastItem {
   type: 'success' | 'error' | 'info'
   text: string
 }
+
+export interface UpdateInfo {
+  current: string
+  latest: string
+  hasUpdate: boolean
+  releaseUrl: string
+  downloadUrl: string
+  notes?: string
+  checkedAt: number
+}

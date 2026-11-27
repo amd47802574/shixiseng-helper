@@ -6,9 +6,9 @@
 
 ## 预览
 
-| 职位列表 | 设置面板 |
-| --- | --- |
-| ![职位列表](docs/preview-jobs.png) | ![设置面板](docs/preview-settings.png) |
+| 职位列表 | 设置面板 | 在线更新 |
+| --- | --- | --- |
+| ![职位列表](docs/preview-jobs.png) | ![设置面板](docs/preview-settings.png) | ![在线更新](docs/preview-update.png) |
 
 ## 功能特性
 
@@ -24,6 +24,7 @@
 - 运行日志：记录扫描、筛选、投递成功/失败/跳过等过程，支持复制和清空。
 - 独立 UI：使用 Shadow DOM 隔离样式，不污染实习僧页面；右下角悬浮按钮打开面板。
 - 本地配置：所有设置与详情缓存保存在浏览器 localStorage，不上传服务器。
+- 在线更新：面板顶部下载按钮检查 GitHub Release，有新版本时显示更新说明并直接下载对应 Chrome/Edge 安装包。
 
 ## 与 boss-helper 的差异
 
@@ -98,6 +99,7 @@ src/
 │  ├─ JobsView.vue       # 职位列表、筛选、批量投递
 │  ├─ JobCard.vue        # 职位卡片
 │  ├─ JobDetail.vue      # 职位详情弹层
+│  ├─ UpdateDialog.vue   # 在线更新弹窗
 │  ├─ SettingsView.vue   # 简历、投递参数、筛选、智能匹配
 │  ├─ LogsView.vue       # 统计与运行日志
 │  └─ SvgIcon.vue        # 内置 SVG 图标
@@ -148,6 +150,7 @@ npm run zip          # 打包 zip
 
 ## 更新记录
 
+- 0.2.0：新增在线更新检查与更新弹窗，支持从 GitHub Release 下载 Chrome/Edge 安装包。
 - 0.1.3：新增插件内全站职位搜索，首页输入关键词即可打开职位列表并自动扫描；优化非职位列表页的空状态提示。
 - 0.1.2：修复投递接口参数名与同源代理地址，读取简历与真实投递链路验证通过；版本号改为从 package.json 注入。
 - 0.1.1：图标生成脚本改为跨平台字体解析。

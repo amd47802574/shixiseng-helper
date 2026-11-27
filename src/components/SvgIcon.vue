@@ -17,6 +17,8 @@ const icons: Record<string, string> = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>',
   refresh:
     '<path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"/>',
+  download:
+    '<path d="M12 3v11"/><path d="m7 9 5 5 5-5"/><path d="M4 21h16"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   play: '<path d="m7 4 13 8-13 8z"/>',

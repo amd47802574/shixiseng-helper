@@ -3,12 +3,14 @@ import { computed, onMounted } from 'vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 import JobDetail from '@/components/JobDetail.vue'
 import JobsView from '@/components/JobsView.vue'
+import UpdateDialog from '@/components/UpdateDialog.vue'
 import LogsView from '@/components/LogsView.vue'
 import SettingsView from '@/components/SettingsView.vue'
 import {
   closePanel,
   initHelper,
   openPanel,
+  openUpdateDialog,
   readyCount,
   refreshPage,
   setTab,
@@ -64,6 +66,16 @@ const tabs = [
             <button class="sxs-icon-btn" type="button" title="刷新职位" @click="refreshPage">
               <SvgIcon name="refresh" :size="15" />
             </button>
+            <button
+              class="sxs-icon-btn sxs-update-btn"
+              :class="{ 'has-update': state.updateInfo?.hasUpdate }"
+              type="button"
+              :title="state.updateInfo?.hasUpdate ? '发现新版本 v' + state.updateInfo.latest : '检查在线更新'"
+              @click="openUpdateDialog"
+            >
+              <SvgIcon :name="state.updateChecking ? 'loader' : 'download'" :size="15" :class="{ 'sxs-spin': state.updateChecking }" />
+              <span v-if="state.updateInfo?.hasUpdate" class="sxs-update-dot"></span>
+            </button>
             <button class="sxs-icon-btn" type="button" title="收起面板" @click="closePanel">
               <SvgIcon name="chevron" :size="15" />
             </button>
@@ -98,6 +110,7 @@ const tabs = [
     </section>
 
     <JobDetail />
+    <UpdateDialog />
 
     <div class="sxs-toast-wrap">
       <div v-for="toast in state.toasts" :key="toast.id" class="sxs-toast" :class="'is-' + toast.type">

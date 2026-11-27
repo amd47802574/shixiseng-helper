@@ -10,12 +10,14 @@ import type {
   ResumeOption,
   Stats,
   ToastItem,
+  UpdateInfo,
 } from '@/types'
 import { ApiError, getDeliverOptions, getInternDetail, postDeliver } from '@/utils/api'
 import {
   CACHE_KEY,
   PANEL_KEY,
   STATS_KEY,
+  UPDATE_KEY,
   VISITED_KEY,
   defaultConfig,
   loadConfig,
@@ -33,6 +35,10 @@ interface CachedDetail {
 
 const CACHE_TTL = 6 * 60 * 60 * 1000
 const MAX_LOG = 300
+const UPDATE_API = 'https://api.github.com/repos/amd47802574/shixiseng-helper/releases/latest'
+const UPDATE_TAGS_API = 'https://api.github.com/repos/amd47802574/shixiseng-helper/tags?per_page=1'
+const UPDATE_RELEASES_PAGE = 'https://github.com/amd47802574/shixiseng-helper/releases'
+const UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000
 
 const state = reactive({
   ready: false,
@@ -55,6 +61,10 @@ const state = reactive({
   resumeOptions: [] as ResumeOption[],
   optionsLoading: false,
   loginRequired: false,
+  updateChecking: false,
+  updateOpen: false,
+  updateInfo: null as UpdateInfo | null,
+  updateError: '',
   lastScanAt: 0,
   statusFilter: 'all' as StatusFilter,
   keywordQuery: '',
@@ -768,6 +778,123 @@ export function searchJobs() {
   window.location.href = url.toString()
 }
 
+function normalizeVersion(value: unknown): string {
+  return String(value || '').trim().replace(/^v/i, '').split('-')[0] || ''
+}
+
+function versionValue(value: string): number[] {
+  return normalizeVersion(value).split('.').map((part) => Number.parseInt(part, 10) || 0)
+}
+
+function compareVersions(left: string, right: string): number {
+  const a = versionValue(left)
+  const b = versionValue(right)
+  const length = Math.max(a.length, b.length)
+  for (let index = 0; index < length; index += 1) {
+    const diff = (a[index] || 0) - (b[index] || 0)
+    if (diff !== 0) return diff
+  }
+  return 0
+}
+
+function updateAssetUrl(assets: unknown): string {
+  if (!Array.isArray(assets)) return ''
+  const edge = /Edg\//.test(navigator.userAgent)
+  const preferred = edge ? [/edge.*\.zip$/i, /chrome.*\.zip$/i] : [/chrome.*\.zip$/i, /edge.*\.zip$/i]
+  for (const pattern of preferred) {
+    const hit = assets.find((asset) => asset && typeof asset === 'object' && pattern.test(String((asset as any).name || '')))
+    if (hit) {
+      const url = String((hit as any).browser_download_url || '')
+      if (url) return url
+    }
+  }
+  return ''
+}
+
+function loadUpdateInfo() {
+  try {
+    const raw = localStorage.getItem(UPDATE_KEY)
+    if (!raw) return
+    const parsed = JSON.parse(raw) as UpdateInfo
+    if (parsed && parsed.current === __APP_VERSION__) state.updateInfo = parsed
+  } catch {}
+}
+
+export function openUpdateDialog() {
+  state.updateOpen = true
+  if (!state.updateChecking) {
+    const checkedAt = state.updateInfo?.checkedAt || 0
+    if (!state.updateInfo || Date.now() - checkedAt > 10 * 60 * 1000) void checkUpdate(true)
+  }
+}
+
+export function closeUpdateDialog() {
+  state.updateOpen = false
+}
+
+export async function checkUpdate(manual = false) {
+  if (state.updateChecking) return
+  state.updateChecking = true
+  state.updateError = ''
+  try {
+    let data: any = null
+    const response = await fetch(UPDATE_API, {
+      cache: 'no-store',
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+    if (response.ok) {
+      data = await response.json()
+    } else if (response.status === 404) {
+      const tagResponse = await fetch(UPDATE_TAGS_API, {
+        cache: 'no-store',
+        headers: { Accept: 'application/vnd.github+json' },
+      })
+      if (!tagResponse.ok) throw new Error('GitHub 返回 ' + tagResponse.status)
+      const tags = await tagResponse.json()
+      if (Array.isArray(tags) && tags[0]) data = { tag_name: tags[0].name, html_url: UPDATE_RELEASES_PAGE }
+    } else {
+      throw new Error('GitHub 返回 ' + response.status)
+    }
+    if (!data) throw new Error('未找到可用版本')
+    const latest = normalizeVersion(data.tag_name || data.name)
+    if (!latest) throw new Error('版本号格式异常')
+    const info: UpdateInfo = {
+      current: __APP_VERSION__,
+      latest,
+      hasUpdate: compareVersions(latest, __APP_VERSION__) > 0,
+      releaseUrl: String(data.html_url || UPDATE_RELEASES_PAGE),
+      downloadUrl: updateAssetUrl(data.assets) || String(data.html_url || UPDATE_RELEASES_PAGE),
+      notes: String(data.body || '').trim().slice(0, 600),
+      checkedAt: Date.now(),
+    }
+    state.updateInfo = info
+    try { localStorage.setItem(UPDATE_KEY, JSON.stringify(info)) } catch {}
+    if (manual) {
+      if (info.hasUpdate) {
+        log('info', '发现新版本 v' + latest)
+      } else {
+        log('info', '检查更新：已是最新版本 v' + __APP_VERSION__)
+        showToast('success', '已是最新版本 v' + __APP_VERSION__)
+      }
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    state.updateError = message
+    if (manual) {
+      log('warn', '检查更新失败：' + message)
+      showToast('error', '检查更新失败')
+    }
+  } finally {
+    state.updateChecking = false
+  }
+}
+
+export function downloadUpdate() {
+  const url = state.updateInfo?.downloadUrl || state.updateInfo?.releaseUrl || UPDATE_RELEASES_PAGE
+  window.open(url, '_blank', 'noopener,noreferrer')
+  log('info', '已打开更新下载：' + url)
+}
+
 export function openDetail(job: JobItem) {
   state.selectedJob = job
   state.detailOpen = true
@@ -845,6 +972,7 @@ export async function initHelper() {
   initialized = true
   loadCache()
   loadStats()
+  loadUpdateInfo()
   const visited = localStorage.getItem(VISITED_KEY)
   if (!visited) {
     state.panelOpen = true
@@ -882,4 +1010,5 @@ export async function initHelper() {
   }, 1500)
   await scanPage(true)
   log('info', '实习僧投递助手已启动')
+  if (!state.updateInfo || Date.now() - state.updateInfo.checkedAt > UPDATE_CHECK_INTERVAL) void checkUpdate(false)
 }

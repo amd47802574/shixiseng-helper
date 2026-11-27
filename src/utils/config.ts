@@ -5,6 +5,7 @@ export const CACHE_KEY = 'sxs-helper:detail-cache:v1'
 export const PANEL_KEY = 'sxs-helper:panel-open:v1'
 export const VISITED_KEY = 'sxs-helper:visited:v1'
 export const STATS_KEY = 'sxs-helper:stats:v1'
+export const UPDATE_KEY = 'sxs-helper:update-info:v1'
 
 export function defaultConfig(): Config {
   return {
