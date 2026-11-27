@@ -113,10 +113,10 @@ src/
 | 接口 | 用途 |
 | --- | --- |
 | GET https://apigateway-frontend.shixiseng.com/api/interns/v3.0/interns/info/wxz?uuid=... | 获取职位详情 |
-| GET https://apigateway-frontend.shixiseng.com/api/deliver/v3.0/deliver/options?inuuid=... | 获取可投简历、到岗时间、实习时长等投递选项 |
-| POST https://apigateway-frontend.shixiseng.com/api/deliver/v3.0/deliver | 提交投递 |
+| GET https://www.shixiseng.com/proxy-prefix/new-deliver-api-host/api/deliver/v3.0/deliver/options?inuuid=... | 获取可投简历、到岗时间、实习时长等投递选项 |
+| POST https://www.shixiseng.com/proxy-prefix/new-deliver-api-host/api/deliver/v3.0/deliver | 提交投递 |
 
-请求使用 credentials: include，由浏览器自动携带实习僧登录 Cookie。
+投递接口使用站点同源代理地址，请求由 XMLHttpRequest 发起并设置 withCredentials = true，由浏览器自动携带实习僧登录 Cookie；投递参数名为 inuuid。
 
 ## 常见问题
 
@@ -142,6 +142,12 @@ npm run check        # vue-tsc 类型检查
 npm run build        # 构建 Chrome MV3
 npm run zip          # 打包 zip
 ~~~
+
+## 更新记录
+
+- 0.1.2：修复投递接口参数名与同源代理地址，读取简历与真实投递链路验证通过；版本号改为从 package.json 注入。
+- 0.1.1：图标生成脚本改为跨平台字体解析。
+- 0.1.0：首个版本，包含职位扫描、筛选、批量投递、自动投递与日志。
 
 ## 说明
 

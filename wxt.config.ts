@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt'
+import pkg from './package.json'
 
 export default defineConfig({
   srcDir: 'src',
@@ -16,4 +17,9 @@ export default defineConfig({
       },
     ],
   },
+  vite: () => ({
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+    },
+  }),
 })

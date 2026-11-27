@@ -16,6 +16,8 @@ import {
   successCount,
 } from '@/composables/useHelper'
 
+const appVersion = __APP_VERSION__
+
 onMounted(() => {
   void initHelper()
 })
@@ -53,7 +55,7 @@ const tabs = [
             <div class="sxs-brand-text">
               <div class="sxs-title-row">
                 <h1>实习僧投递助手</h1>
-                <span class="sxs-version">v0.1.0</span>
+                <span class="sxs-version">v{{ appVersion }}</span>
               </div>
               <div class="sxs-subtitle"><span class="sxs-dot" :class="{ warn: state.loginRequired }"></span>{{ pageLabel }} · {{ statusText }}</div>
             </div>

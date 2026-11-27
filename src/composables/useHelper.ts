@@ -615,7 +615,7 @@ export async function deliverJob(job: JobItem): Promise<'success' | 'skipped' | 
       days: String(state.config.days || options.days || 1),
       group_uuid: resume.group_uuid,
       internship_time: String(state.config.internshipTime || options.internship_time || ''),
-      inuuuid: job.uuid,
+      inuuid: job.uuid,
       report_time: String(state.config.reportTime || options.report_time || ''),
       stype: resume.stype,
       position: 'pc_default',
