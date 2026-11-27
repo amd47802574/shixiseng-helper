@@ -85,6 +85,7 @@ let logId = 1
 let stopRequested = false
 let autoRunActive = false
 let autoPageTimer: number | null = null
+let lastUrlKeyword = ''
 const autoRunKeys = new Set<string>()
 
 const DEFAULT_REPORT_TIMES = ['一周内', '1周内', '一个月内', '随时到岗']
@@ -436,8 +437,11 @@ export async function scanPage(force = false) {
     } else {
       state.jobs = []
     }
-    const urlKeyword = new URL(location.href).searchParams.get('keyword')
-    if (urlKeyword && !state.keywordQuery) state.keywordQuery = urlKeyword
+    const urlKeyword = (new URL(location.href).searchParams.get('keyword') || '').trim()
+    if (previousKey !== key || urlKeyword !== lastUrlKeyword) {
+      state.keywordQuery = urlKeyword
+      lastUrlKeyword = urlKeyword
+    }
     state.pageKey = key
     state.lastScanAt = Date.now()
     if (force || previousKey !== key) {
