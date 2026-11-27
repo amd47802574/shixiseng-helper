@@ -1,7 +1,7 @@
 {
   "name": "shixiseng-helper",
   "displayName": "实习僧投递助手",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "description": "实习僧职位批量投递、自动筛选与求职效率工具",
   "type": "module",

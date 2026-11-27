@@ -70,6 +70,7 @@ const state = reactive({
   statusFilter: 'all' as StatusFilter,
   keywordQuery: '',
   autoPageCount: 0,
+  siteKeyword: '',
   optionDefaults: { report_time: '', internship_time: '', days: '' },
 })
 
@@ -440,6 +441,7 @@ export async function scanPage(force = false) {
     const urlKeyword = (new URL(location.href).searchParams.get('keyword') || '').trim()
     if (previousKey !== key || urlKeyword !== lastUrlKeyword) {
       state.keywordQuery = urlKeyword
+      state.siteKeyword = urlKeyword
       lastUrlKeyword = urlKeyword
     }
     state.pageKey = key

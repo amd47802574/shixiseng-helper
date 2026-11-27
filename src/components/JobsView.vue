@@ -29,6 +29,8 @@ const counts = computed(() => ({
 
 const filteredJobs = computed(() => {
   const query = state.keywordQuery.trim().toLowerCase()
+  const siteQuery = state.siteKeyword.trim().toLowerCase()
+  const isSiteSearch = Boolean(siteQuery) && query === siteQuery
   return state.jobs
     .filter((job) => {
       if (state.statusFilter === 'ready' && job.status !== 'ready') return false
@@ -40,7 +42,7 @@ const filteredJobs = computed(() => {
         return false
       }
       if (state.statusFilter === 'failed' && job.status !== 'failed' && job.status !== 'error') return false
-      if (!query) return true
+      if (!query || isSiteSearch) return true
       return (job.title + ' ' + job.company + ' ' + job.tags.join(' ')).toLowerCase().includes(query)
     })
     .sort((a, b) => a.order - b.order)
