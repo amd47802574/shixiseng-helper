@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -24,8 +25,28 @@ md.rounded_rectangle((0, 0, S - 1, S - 1), radius=120, fill=255)
 img.paste(grad, (0, 0), mask)
 
 draw = ImageDraw.Draw(img)
-font_path = 'C:/Windows/Fonts/msyhbd.ttc'
-font = ImageFont.truetype(font_path, 292)
+
+
+def find_font() -> str | None:
+    windir = os.environ.get('WINDIR')
+    candidates = []
+    if windir:
+        candidates.extend([Path(windir) / 'Fonts' / 'msyhbd.ttc', Path(windir) / 'Fonts' / 'msyh.ttc'])
+    candidates.extend([
+        Path('/System/Library/Fonts/PingFang.ttc'),
+        Path('/System/Library/Fonts/STHeiti Medium.ttc'),
+        Path('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'),
+        Path('/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc'),
+        Path('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
+    ])
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+    return None
+
+
+font_path = find_font()
+font = ImageFont.truetype(font_path, 292) if font_path else ImageFont.load_default(292)
 text = '僧'
 bbox = draw.textbbox((0, 0), text, font=font)
 tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
