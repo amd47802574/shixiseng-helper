@@ -23,7 +23,7 @@ const filters = [
 
 const counts = computed(() => ({
   all: state.jobs.length,
-  ready: state.jobs.filter((job) => job.status === 'ready').length,
+  ready: eligibleJobs().length,
   applied: state.jobs.filter((job) => job.status === 'success' || job.status === 'delivered').length,
   failed: state.jobs.filter((job) => job.status === 'failed' || job.status === 'error').length,
 }))

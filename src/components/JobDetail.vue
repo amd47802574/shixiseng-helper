@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import SvgIcon from '@/components/SvgIcon.vue'
-import { applyOne, closeDetail, state } from '@/composables/useHelper'
+import { applyOne, closeDetail, matchJob, state } from '@/composables/useHelper'
 import { formatSalary } from '@/utils/format'
 
 const job = computed(() => state.selectedJob)
 const detail = computed(() => job.value?.detail)
 const salaryText = computed(() => (job.value ? formatSalary(job.value) : '薪资面议'))
 const companyInitial = computed(() => (job.value?.company || '实').slice(0, 1))
+const filterResult = computed(() => (job.value ? matchJob(job.value) : { pass: false, reason: '不可投递' }))
 
 const description = computed(() => String(detail.value?.info || '').trim())
 const requirements = computed(() => String(detail.value?.job_requirements || '').trim())
 
 async function handleApply() {
-  if (!job.value || job.value.status !== 'ready') return
+  if (!job.value || job.value.status !== 'ready' || !filterResult.value.pass) return
   const target = job.value
   closeDetail()
   await applyOne(target)
@@ -83,7 +84,7 @@ async function handleApply() {
           查看原职位 <SvgIcon name="external" :size="13" />
         </a>
         <button
-          v-if="job.status === 'ready'"
+          v-if="job.status === 'ready' && filterResult.pass"
           class="sxs-primary-btn"
           type="button"
           :disabled="state.running"
@@ -91,7 +92,7 @@ async function handleApply() {
         >
           <SvgIcon name="send" :size="13" />立即投递
         </button>
-        <span v-else class="sxs-detail-status">{{ job.message || (job.status === 'delivered' ? '已投递' : '当前不可投递') }}</span>
+        <span v-else class="sxs-detail-status">{{ job.status === 'ready' ? filterResult.reason : job.message || (job.status === 'delivered' ? '已投递' : '当前不可投递') }}</span>
       </footer>
     </section>
   </div>

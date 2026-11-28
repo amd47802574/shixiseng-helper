@@ -101,9 +101,9 @@ export const DEFAULT_OPTIONS = {
 }
 
 export const selectedCount = computed(
-  () => state.jobs.filter((job) => job.selected && job.status === 'ready').length,
+  () => state.jobs.filter((job) => job.selected && matchJob(job).pass).length,
 )
-export const readyCount = computed(() => state.jobs.filter((job) => job.status === 'ready').length)
+export const readyCount = computed(() => eligibleJobs().length)
 export const successCount = computed(
   () => state.jobs.filter((job) => job.status === 'success' || job.status === 'delivered').length,
 )
@@ -504,7 +504,8 @@ export function matchJob(job: JobItem): { pass: boolean; reason: string } {
   if (degrees.length && !degrees.some((token) => job.degree.toLowerCase().includes(token))) {
     return { pass: false, reason: '学历不符' }
   }
-  if (state.config.filters.minSalary > 0 && parseSalary(job) < state.config.filters.minSalary) {
+  const jobSalary = parseSalary(job)
+  if (state.config.filters.minSalary > 0 && jobSalary > 0 && jobSalary < state.config.filters.minSalary) {
     return { pass: false, reason: '薪资低于筛选值' }
   }
   if (state.config.filters.minDays > 0 && parseNumber(job.day) < state.config.filters.minDays) {
@@ -534,7 +535,7 @@ export function toggleSelectAll() {
 }
 
 export function toggleJobSelected(job: JobItem) {
-  if (job.status !== 'ready') return
+  if (job.status !== 'ready' || !matchJob(job).pass) return
   job.selected = !job.selected
 }
 
@@ -726,7 +727,7 @@ export function stopRun() {
 }
 
 export async function applySelected() {
-  const jobs = state.jobs.filter((job) => job.selected && job.status === 'ready')
+  const jobs = state.jobs.filter((job) => job.selected && job.status === 'ready' && matchJob(job).pass)
   if (!jobs.length) {
     showToast('info', '请先勾选可投递职位')
     return
@@ -735,6 +736,11 @@ export async function applySelected() {
 }
 
 export async function applyOne(job: JobItem) {
+  const result = matchJob(job)
+  if (!result.pass) {
+    showToast('info', result.reason || '该职位不符合筛选条件')
+    return
+  }
   await runBatch([job])
 }
 

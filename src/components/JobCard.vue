@@ -17,6 +17,7 @@ const props = defineProps<{ job: JobItem }>()
 const salaryText = computed(() => formatSalary(props.job))
 const tags = computed(() => props.job.tags.slice(0, 3))
 const filterResult = computed(() => matchJob(props.job))
+const canApply = computed(() => props.job.status === 'ready' && filterResult.value.pass)
 
 const statusText = computed(() => {
   switch (props.job.status) {
@@ -52,8 +53,8 @@ const statusText = computed(() => {
       <button
         type="button"
         class="sxs-checkbox"
-        :class="{ checked: job.selected, disabled: job.status !== 'ready' }"
-        :disabled="job.status !== 'ready'"
+        :class="{ checked: job.selected, disabled: !canApply }"
+        :disabled="!canApply"
         @click="toggleJobSelected(job)"
       >
         <SvgIcon v-if="job.selected" name="check" :size="10" :stroke-width="3" />
@@ -89,7 +90,7 @@ const statusText = computed(() => {
             <SvgIcon name="eye" :size="12" />详情
           </button>
           <button
-            v-if="job.status === 'ready'"
+            v-if="canApply"
             type="button"
             class="sxs-mini-primary"
             :disabled="state.running"
