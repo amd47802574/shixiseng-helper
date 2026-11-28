@@ -623,6 +623,23 @@ button {
   color: var(--sxs-green-deep);
 }
 
+.sxs-selection-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sxs-selection-actions .sxs-primary-btn {
+  margin-left: 0;
+}
+
+.sxs-next-round {
+  height: 32px;
+  padding: 0 9px;
+  border-color: #d5e2dc;
+}
+
 .sxs-primary-btn {
   margin-left: auto;
   height: 32px;

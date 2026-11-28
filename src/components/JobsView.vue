@@ -5,6 +5,7 @@ import SvgIcon from '@/components/SvgIcon.vue'
 import {
   applySelected,
   eligibleJobs,
+  goNextPage,
   refreshPage,
   searchJobs,
   selectedCount,
@@ -122,12 +123,24 @@ const progressPercent = computed(() => {
         全选可投
       </button>
       <span class="sxs-selected-text">已选 <b>{{ selectedCount }}</b></span>
-      <button v-if="state.running" class="sxs-primary-btn is-stop" type="button" @click="stopRun">
-        <SvgIcon name="stop" :size="13" /> 停止投递
-      </button>
-      <button v-else class="sxs-primary-btn" type="button" :disabled="!selectedCount" @click="applySelected">
-        <SvgIcon name="send" :size="13" /> 投递所选
-      </button>
+      <div class="sxs-selection-actions">
+        <button
+          v-if="state.pageKind === 'list'"
+          class="sxs-ghost-btn sxs-next-round"
+          type="button"
+          title="跳到下一页并重新扫描职位"
+          :disabled="state.scanning || state.running"
+          @click="goNextPage"
+        >
+          <SvgIcon name="arrow" :size="13" /> 下一轮
+        </button>
+        <button v-if="state.running" class="sxs-primary-btn is-stop" type="button" @click="stopRun">
+          <SvgIcon name="stop" :size="13" /> 停止投递
+        </button>
+        <button v-else class="sxs-primary-btn" type="button" :disabled="!selectedCount" @click="applySelected">
+          <SvgIcon name="send" :size="13" /> 投递所选
+        </button>
+      </div>
     </div>
 
     <div class="sxs-job-list">
