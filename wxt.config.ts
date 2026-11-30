@@ -11,12 +11,12 @@ export default defineConfig({
     permissions: ['storage', 'activeTab'],
     host_permissions: ['*://*.shixiseng.com/*'],
     action: { default_title: '实习僧投递助手' },
-    web_accessible_resources: [
-      {
-        resources: ['shixiseng.js'],
-        matches: ['*://www.shixiseng.com/*', '*://m.shixiseng.com/*'],
-      },
-    ],
+    optional_host_permissions: ['https://*/*'],
+  },
+  hooks: {
+    'build:manifestGenerated': (_wxt, manifest) => {
+      if (manifest.options_ui) manifest.options_ui.open_in_tab = true
+    },
   },
   vite: () => ({
     define: {

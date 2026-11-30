@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { browser } from 'wxt/browser'
 import SvgIcon from '@/components/SvgIcon.vue'
 import JobDetail from '@/components/JobDetail.vue'
 import JobsView from '@/components/JobsView.vue'
@@ -35,6 +36,10 @@ const statusText = computed(() => {
   if (state.loginRequired) return '未登录'
   return '运行中'
 })
+
+function openModelConfig() {
+  void browser.runtime.sendMessage({ type: 'sxs:ai-options' })
+}
 
 const tabs = [
   { key: 'jobs' as const, label: '职位', icon: 'briefcase' },
@@ -94,6 +99,10 @@ const tabs = [
             <SvgIcon :name="tab.icon" :size="15" />
             <span>{{ tab.label }}</span>
             <em v-if="tab.key === 'jobs' && state.jobs.length">{{ state.jobs.length }}</em>
+          </button>
+          <button type="button" class="sxs-tab" @click="openModelConfig">
+            <SvgIcon name="sparkles" :size="15" />
+            <span>模型配置</span>
           </button>
         </nav>
 

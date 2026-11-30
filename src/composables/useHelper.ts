@@ -1,4 +1,8 @@
 import { computed, reactive, toRaw, watch } from 'vue'
+import { browser } from 'wxt/browser'
+import { requestMatch } from '@/utils/aiMatcherBridge'
+import { waitForAiBeforeAutoApply } from '@/utils/aiAutoApply'
+import { AI_PROVIDER_KEY, AI_CUSTOM_RULE_KEY } from '@/utils/aiProviderStorage'
 import type {
   Config,
   DeliverOptions,
@@ -24,6 +28,14 @@ import {
   saveConfig,
 } from '@/utils/config'
 import { cleanText, parseNumber, parseSalary, scoreJob, splitTokens, todayKey } from '@/utils/format'
+
+import { matchingJobText, resolveMatchScore } from '@/utils/matchScore'
+
+function currentMatchScore(job: JobItem) {
+  const { aiEnabled, keywords, resume } = state.config.match
+  const local = scoreJob(job, keywords, resume)
+  return aiEnabled && job.aiResult ? resolveMatchScore(local, job.aiResult, resume.trim(), matchingJobText(job)) : local
+}
 
 type PageKind = 'list' | 'detail' | 'other'
 type StatusFilter = 'all' | 'ready' | 'applied' | 'failed'
@@ -78,6 +90,7 @@ let initialized = false
 let observer: MutationObserver | null = null
 let scanTimer: number | null = null
 let autoTimer: number | null = null
+let autoScheduleRevision = 0
 let activeHydrators = 0
 let hydrateQueue: string[] = []
 let detailCache: Record<string, CachedDetail> = {}
@@ -333,10 +346,84 @@ function formatDetailSalary(detail: JobDetail): string {
   return ''
 }
 
+const aiAttempts = new WeakMap<JobItem, string>()
+let aiActive = 0
+let aiRevision = 0
+let aiConfigured: boolean | undefined
+let aiConfigEvent = 0
+
+function autoApplyAiPending(jobs: JobItem[]) {
+  const resume = state.config.match.resume.trim()
+  if (!state.config.match.aiEnabled || !resume || aiConfigured === false) return false
+  return jobs.some(job => job.status === 'ready' && job.detail && (
+    aiConfigured === undefined || job.aiMatching ||
+    aiAttempts.get(job) !== JSON.stringify([aiRevision, resume, matchingJobText(job)])
+  ))
+}
+
+function pumpAiMatches() {
+  const resume = state.config.match.resume.trim()
+  if (!state.config.match.aiEnabled || !aiConfigured || !resume) return
+  for (const job of state.jobs) {
+    if (aiActive >= 2) break
+    if (!job.detail || job.aiMatching) continue
+    const key = JSON.stringify([aiRevision, resume, matchingJobText(job)])
+    if (aiAttempts.get(job) === key) continue
+    void analyzeAiJob(job)
+  }
+}
+
+export async function analyzeAiJob(job: JobItem, force = false) {
+  const resume = state.config.match.resume.trim()
+  if (!job.detail || !resume || job.aiMatching || aiActive >= 2) return
+  if (!force && (!state.config.match.aiEnabled || !aiConfigured)) return
+  const text = matchingJobText(job)
+  const revision = aiRevision
+  const key = JSON.stringify([revision, resume, text])
+  aiAttempts.set(job, key)
+  aiActive++
+  job.aiMatching = true
+  job.aiMatchError = ''
+  const isCurrent = () => revision === aiRevision && state.jobs.includes(job) &&
+    state.config.match.resume.trim() === resume && matchingJobText(job) === text &&
+    (force || state.config.match.aiEnabled)
+  try {
+    const reply = await requestMatch({ type: 'sxs:ai-match', jobId: job.uuid, resume: resume.slice(0, 12000), job: text, force }, message => browser.runtime.sendMessage(message))
+    if (!reply?.result) throw new Error(reply?.error || 'AI 分析未返回结果')
+    if (isCurrent()) {
+      job.aiResult = { ...reply.result, resume, jobText: text }
+      job.aiCached = reply.cached === true
+    }
+  } catch (error) {
+    if (isCurrent()) job.aiMatchError = error instanceof Error ? error.message : 'AI 分析失败'
+  } finally {
+    job.aiMatching = false
+    aiActive--
+    recalcScores()
+    pumpAiMatches()
+  }
+}
+
+async function refreshAiConfig() {
+  const event = ++aiConfigEvent
+  aiConfigured = undefined
+  aiRevision++
+  for (const job of state.jobs) {
+    job.aiResult = undefined
+    job.aiCached = false
+    job.aiMatchError = ''
+  }
+  recalcScores()
+  const values = await browser.storage.local.get(AI_PROVIDER_KEY).catch(() => ({} as Record<string, unknown>))
+  if (event !== aiConfigEvent) return
+  aiConfigured = !!values[AI_PROVIDER_KEY]
+  pumpAiMatches()
+}
+
 function recalcScores() {
   if (!state.config.match.enabled) return
   for (const job of state.jobs) {
-    if (job.detail) job.score = scoreJob(job, state.config.match.keywords, state.config.match.resume)
+    if (job.detail) job.score = currentMatchScore(job)
   }
 }
 
@@ -359,7 +446,7 @@ async function hydrateJob(job: JobItem) {
       job.status = 'ready'
     }
     if (state.config.match.enabled) {
-      job.score = scoreJob(job, state.config.match.keywords, state.config.match.resume)
+      job.score = currentMatchScore(job)
     }
   } catch (error) {
     job.status = 'error'
@@ -367,6 +454,7 @@ async function hydrateJob(job: JobItem) {
     log('warn', '加载职位失败：' + job.title + '（' + job.message + '）')
   } finally {
     job.hydrating = false
+    pumpAiMatches()
   }
 }
 
@@ -456,6 +544,7 @@ export async function scanPage(force = false) {
   } finally {
     state.scanning = false
   }
+  pumpAiMatches()
   scheduleAutoRun()
 }
 
@@ -515,7 +604,7 @@ export function matchJob(job: JobItem): { pass: boolean; reason: string } {
     return { pass: false, reason: '实习月数不足' }
   }
   if (state.config.match.enabled) {
-    const score = scoreJob(job, state.config.match.keywords, state.config.match.resume)
+    const score = currentMatchScore(job)
     job.score = score
     if (state.config.match.minScore > 0 && score < state.config.match.minScore) {
       return { pass: false, reason: '匹配度不足' }
@@ -704,7 +793,7 @@ export async function runBatch(jobs: JobItem[], fromAuto = false) {
         stopRequested = true
         break
       }
-      if (job.status !== 'ready') {
+      if (job.status !== 'ready' || (fromAuto && (autoApplyAiPending([job]) || !matchJob(job).pass))) {
         state.runDone++
         continue
       }
@@ -745,6 +834,7 @@ export async function applyOne(job: JobItem) {
 }
 
 export function scheduleAutoRun() {
+  const revision = ++autoScheduleRevision
   if (autoTimer !== null) {
     window.clearTimeout(autoTimer)
     autoTimer = null
@@ -765,7 +855,15 @@ export function scheduleAutoRun() {
     if (!state.config.autoApply || state.running || state.scanning) return
     if (state.jobs.some((job) => job.status === 'idle' || job.status === 'loading')) return
     const key = state.pageKey
-    if (autoRunKeys.has(key)) return
+    const active = () => revision === autoScheduleRevision && state.config.autoApply &&
+      !state.running && !state.scanning && state.pageKey === key && !autoRunKeys.has(key) &&
+      !state.jobs.some(job => job.status === 'idle' || job.status === 'loading')
+    if (!active()) return
+    if (autoApplyAiPending(state.jobs)) {
+      log('info', '自动投递：等待本页职位 AI 匹配完成')
+      await waitForAiBeforeAutoApply({ active, pending: () => autoApplyAiPending(state.jobs), pump: pumpAiMatches })
+    }
+    if (!active() || autoApplyAiPending(state.jobs)) return
     const candidates = eligibleJobs().slice(0, Math.max(1, state.config.maxPerRun))
     if (!candidates.length) {
       autoRunKeys.add(key)
@@ -1064,11 +1162,15 @@ export async function initHelper() {
     ],
     () => scheduleAutoRun(),
   )
-  window.addEventListener('popstate', () => scheduleScan(300))
-  window.addEventListener('message', (event) => {
-    if (event.source !== window) return
-    if (event.data && event.data.__sxsHelper && event.data.type === 'toggle-panel') togglePanel()
+  watch(() => [state.config.match.aiEnabled, state.config.match.resume], () => {
+    aiRevision++
+    pumpAiMatches()
   })
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (changes[AI_PROVIDER_KEY] || changes[AI_CUSTOM_RULE_KEY])) void refreshAiConfig()
+  })
+  void refreshAiConfig()
+  window.addEventListener('popstate', () => scheduleScan(300))
   setupObserver()
   window.setInterval(() => {
     const kind = detectPageKind()

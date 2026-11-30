@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { matchingJobText } from '@/utils/matchScore'
 import SvgIcon from '@/components/SvgIcon.vue'
-import { applyOne, closeDetail, matchJob, state } from '@/composables/useHelper'
+import { analyzeAiJob, applyOne, closeDetail, matchJob, state } from '@/composables/useHelper'
 import { formatSalary } from '@/utils/format'
 
 const job = computed(() => state.selectedJob)
@@ -12,6 +13,17 @@ const filterResult = computed(() => (job.value ? matchJob(job.value) : { pass: f
 
 const description = computed(() => String(detail.value?.info || '').trim())
 const requirements = computed(() => String(detail.value?.job_requirements || '').trim())
+
+async function analyzeJob(event: MouseEvent) {
+  const target = job.value
+  if (!event.isTrusted || !target) return
+  await analyzeAiJob(target, true)
+}
+
+const aiResult = computed(() => {
+  const result = job.value?.aiResult
+  return job.value && result?.resume === state.config.match.resume.trim() && result.jobText === matchingJobText(job.value) ? result : undefined
+})
 
 async function handleApply() {
   if (!job.value || job.value.status !== 'ready' || !filterResult.value.pass) return
@@ -71,6 +83,18 @@ async function handleApply() {
             <div><span>职位类型</span><b>{{ detail?.ftype || '实习' }}</b></div>
             <div><span>投递人数</span><b>{{ detail?.delivered_num ?? '—' }}</b></div>
           </div>
+        </section>
+
+        <section class="sxs-detail-section">
+          <h3><SvgIcon name="sparkles" :size="14" />AI 简历匹配</h3>
+          <button class="sxs-small-btn" type="button" :disabled="!detail || !state.config.match.resume.trim() || job.aiMatching" @click="analyzeJob">{{ job.aiMatching ? '分析中…' : aiResult ? (job.aiCached ? '已缓存 · 重新分析' : '重新分析') : 'AI 分析' }}</button>
+          <p v-if="!state.config.match.resume.trim()" class="sxs-hint">先填写简历摘要，并在顶部「模型配置」保存供应商。</p>
+          <p v-if="job.aiMatchError" class="sxs-hint sxs-ai-error" role="status">{{ job.aiMatchError }}；仍可使用本地关键词评分。</p>
+          <template v-if="aiResult">
+            <strong>AI 匹配 {{ aiResult.score }} / 100</strong>
+            <p class="sxs-detail-empty">{{ aiResult.reason }}</p>
+            <ul v-if="aiResult.gaps.length"><li v-for="(gap, index) in aiResult.gaps" :key="index">{{ gap }}</li></ul>
+          </template>
         </section>
 
         <section v-if="detail?.address" class="sxs-detail-section">

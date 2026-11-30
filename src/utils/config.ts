@@ -33,6 +33,8 @@ export function defaultConfig(): Config {
       keywords: '',
       resume: '',
       minScore: 0,
+      aiEnabled: false,
+      customRule: '',
     },
   }
 }
@@ -40,11 +42,19 @@ export function defaultConfig(): Config {
 export function mergeConfig(input: Partial<Config> | null | undefined): Config {
   const base = defaultConfig()
   if (!input || typeof input !== 'object') return base
+  const match = input.match
   return {
     ...base,
     ...input,
     filters: { ...base.filters, ...(input.filters || {}) },
-    match: { ...base.match, ...(input.match || {}) },
+    match: {
+      enabled: typeof match?.enabled === 'boolean' ? match.enabled : base.match.enabled,
+      aiEnabled: typeof match?.aiEnabled === 'boolean' ? match.aiEnabled : base.match.aiEnabled,
+      customRule: typeof match?.customRule === 'string' ? match.customRule : base.match.customRule,
+      keywords: typeof match?.keywords === 'string' ? match.keywords : base.match.keywords,
+      resume: typeof match?.resume === 'string' ? match.resume : base.match.resume,
+      minScore: typeof match?.minScore === 'number' ? match.minScore : base.match.minScore,
+    },
   }
 }
 

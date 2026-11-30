@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { browser } from 'wxt/browser'
 import SvgIcon from '@/components/SvgIcon.vue'
 import {
   DEFAULT_OPTIONS,
@@ -43,6 +44,9 @@ function chooseResume(resume: ResumeOption) {
 const selectedResume = computed(() =>
   state.resumeOptions.find((resume) => resume.group_uuid === state.config.groupUuid),
 )
+function openAiSettings() {
+  void browser.runtime.sendMessage({ type: 'sxs:ai-options' })
+}
 </script>
 
 <template>
@@ -188,21 +192,32 @@ const selectedResume = computed(() =>
 
     <section class="sxs-card">
       <h2><SvgIcon name="sparkles" :size="16" />智能匹配</h2>
-      <label class="sxs-switch-line">
+      <label class="sxs-switch-line sxs-ai-toggle">
         <span class="sxs-switch" :class="{ on: state.config.match.enabled }">
           <input v-model="state.config.match.enabled" type="checkbox" />
           <i></i>
         </span>
-        <span><b>启用匹配度评分</b><small>按关键词在标题、标签、职位描述和简历中的命中情况打分</small></span>
+        <span class="sxs-ai-toggle-copy"><b>启用匹配度评分</b><small>本地关键词即刻评分，AI 结果会异步更新</small></span>
       </label>
       <div class="sxs-form-grid">
+        <label class="sxs-switch-line compact full sxs-ai-toggle">
+          <span class="sxs-switch" :class="{ on: state.config.match.aiEnabled }">
+            <input v-model="state.config.match.aiEnabled" type="checkbox" />
+            <i></i>
+          </span>
+          <span class="sxs-ai-toggle-copy"><b>使用 AI 语义匹配</b><small>支持 OpenAI Chat Completions 兼容供应商</small></span>
+        </label>
+        <div class="sxs-field full">
+          <button class="sxs-small-btn" type="button" @click="openAiSettings">配置 AI 供应商、获取模型</button>
+          <p class="sxs-hint">开启后自动分析已加载的岗位；缓存未命中时会发送简历摘要和公开岗位描述，可能产生费用。请勿填写联系方式等敏感信息。</p>
+        </div>
         <label class="sxs-field full">
-          <span>匹配关键词</span>
+          <span>匹配关键词（本地回退评分）</span>
           <input v-model="state.config.match.keywords" placeholder="React Vue 前端工程化" />
         </label>
         <label class="sxs-field full">
-          <span>简历摘要 <small>粘贴技能栈，用于提高匹配准确度</small></span>
-          <textarea v-model="state.config.match.resume" rows="3" placeholder="熟悉 Vue3 / TypeScript，做过中后台项目…"></textarea>
+          <span>简历摘要 <small>用于本地评分；AI 匹配时发送给所选供应商</small></span>
+          <textarea v-model.lazy="state.config.match.resume" rows="3" placeholder="熟悉 Vue3 / TypeScript，做过中后台项目…"></textarea>
         </label>
         <label class="sxs-field">
           <span>最低匹配分</span>

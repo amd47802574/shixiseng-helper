@@ -80,6 +80,10 @@ export interface JobItem {
   detail?: JobDetail
   appliedAt?: number
   hydrating?: boolean
+  aiResult?: { score: number; reason: string; gaps: string[]; resume: string; jobText: string }
+  aiMatching?: boolean
+  aiMatchError?: string
+  aiCached?: boolean
 }
 
 export interface FilterConfig {
@@ -98,6 +102,8 @@ export interface MatchConfig {
   keywords: string
   resume: string
   minScore: number
+  aiEnabled: boolean
+  customRule: string
 }
 
 export interface Config {
