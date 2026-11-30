@@ -1150,6 +1150,8 @@ button {
   gap: 8px;
 }
 
+.sxs-inline-actions { display: flex; gap: 8px; align-items: center; }
+.sxs-ai-error { color: #b42318 !important; }
 .sxs-form-grid.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -1228,6 +1230,25 @@ button {
 .sxs-switch-line.compact {
   align-self: end;
   padding-bottom: 4px;
+}
+
+.sxs-ai-toggle {
+  grid-column: 1 / -1;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.sxs-ai-toggle-copy {
+  min-width: 0;
+  flex-direction: row !important;
+  align-items: baseline;
+  gap: 8px !important;
+  white-space: nowrap;
+}
+
+.sxs-ai-toggle-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sxs-switch {
